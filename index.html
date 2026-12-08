@@ -102,10 +102,21 @@ input[type=month],input[type=number]{width:170px;flex:none;text-align:right}
 @media(max-width:760px){.hero,.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.legend{grid-template-columns:minmax(0,1fr)}.addrow{grid-template-columns:minmax(0,1fr) 110px}.addrow button{grid-column:1/-1}input.money{width:104px}}
 @media(prefers-reduced-motion:reduce){.bar div,.meter div{transition:none}}
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff7fb,#ffe1ee 70%);transition:opacity .5s ease,visibility .5s}
+#splash.out{opacity:0;visibility:hidden}
+.sp-in{display:grid;justify-items:center;gap:14px}
+.sp-logo{width:132px;height:132px;filter:drop-shadow(0 14px 22px rgba(232,51,127,.25));animation:pop .9s cubic-bezier(.2,1.4,.4,1) both}
+.sp-name{margin:0;font:400 30px/1.2 Pacifico,cursive;color:#e8337f;animation:fadeUp .6s .45s ease both}
+.sp-dots{display:flex;gap:8px;animation:fadeUp .4s .7s ease both}.sp-dots i{width:9px;height:9px;border-radius:50%;background:#ff7eb6;animation:dot 1s infinite ease-in-out}.sp-dots i:nth-child(2){animation-delay:.15s}.sp-dots i:nth-child(3){animation-delay:.3s}
+@keyframes pop{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.12) rotate(6deg);opacity:1}80%{transform:scale(.96) rotate(-3deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-7px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.sp-logo,.sp-name,.sp-dots,.sp-dots i{animation:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-in"><svg class="sp-logo" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><g transform="translate(-1.5 -4)"><ellipse cx="33" cy="37" rx="20" ry="16" fill="#ff8fbf"/><path d="M17 27l-3-9 9 5z" fill="#ff8fbf"/><path d="M40 23l6-8 1 10z" fill="#ff8fbf"/><rect x="28" y="20" width="10" height="3" rx="1.5" fill="#c2185b"/><ellipse cx="47" cy="39" rx="6" ry="5" fill="#ff6fa8"/><circle cx="45.5" cy="39" r="1.2" fill="#7a1048"/><circle cx="48.5" cy="39" r="1.2" fill="#7a1048"/><path d="M27 32q3-3 6 0" stroke="#3b0f2e" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="38" cy="32" r="2" fill="#3b0f2e"/><path d="M36 28.5l3.5-1.5" stroke="#3b0f2e" stroke-width="1.5" stroke-linecap="round"/><ellipse cx="26" cy="38" rx="3" ry="2" fill="#ff5c9d" opacity=".7"/><path d="M20 22l-6-5v10z M20 22l6-5v10z" fill="#e8337f"/><circle cx="20" cy="22" r="2.2" fill="#c2185b"/><rect x="21" y="50" width="5" height="6" rx="2" fill="#ff8fbf"/><rect x="38" y="50" width="5" height="6" rx="2" fill="#ff8fbf"/></g></svg><p class="sp-name">Mon budget</p><div class="sp-dots"><i></i><i></i><i></i></div></div></div>
 <header class="strip"><h1><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><g transform="translate(-1.5 -4)"><ellipse cx="33" cy="37" rx="20" ry="16" fill="#ff8fbf"/><path d="M17 27l-3-9 9 5z" fill="#ff8fbf"/><path d="M40 23l6-8 1 10z" fill="#ff8fbf"/><rect x="28" y="20" width="10" height="3" rx="1.5" fill="#c2185b"/><ellipse cx="47" cy="39" rx="6" ry="5" fill="#ff6fa8"/><circle cx="45.5" cy="39" r="1.2" fill="#7a1048"/><circle cx="48.5" cy="39" r="1.2" fill="#7a1048"/><path d="M27 32q3-3 6 0" stroke="#3b0f2e" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="38" cy="32" r="2" fill="#3b0f2e"/><path d="M36 28.5l3.5-1.5" stroke="#3b0f2e" stroke-width="1.5" stroke-linecap="round"/><ellipse cx="26" cy="38" rx="3" ry="2" fill="#ff5c9d" opacity=".7"/><path d="M20 22l-6-5v10z M20 22l6-5v10z" fill="#e8337f"/><circle cx="20" cy="22" r="2.2" fill="#c2185b"/><rect x="21" y="50" width="5" height="6" rx="2" fill="#ff8fbf"/><rect x="38" y="50" width="5" height="6" rx="2" fill="#ff8fbf"/></g></svg>Mon budget</h1><nav class="tabs"><a href="#budget" id="t-budget">Budget</a><a href="#depenses" id="t-depenses">Dépenses</a><a href="#epargne" id="t-epargne">Épargne</a><a href="#reglages" id="t-reglages">Réglages</a></nav><span id="month"></span></header>
 <main id="v-budget">
 <div class="band welcome" id="welcome" hidden><p><b>Bienvenue dans ton appli budget !</b> Commence par les <a href="#reglages">Réglages</a> (jour de paie, objectif d'épargne), puis remplis ton salaire et tes abonnements juste en dessous.</p></div>
@@ -629,5 +640,6 @@ $('status').textContent = 'Tes chiffres sont gardés dans ce navigateur.';
 })();
 }
 </script>
+<script>{const s=document.getElementById('splash'),t0=Date.now(),hide=()=>{setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.remove(),600)},Math.max(0,1600-(Date.now()-t0)))};if(document.readyState==='complete')hide();else window.addEventListener('load',hide);setTimeout(()=>s&&s.classList.add('out'),4000)}</script>
 </body>
 </html>
