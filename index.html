@@ -272,6 +272,14 @@ input[type=month],input[type=number]{width:170px;flex:none;text-align:right}
     <p class="hint" id="cfgMsg" style="margin:8px 0 0"></p>
   </div>
   <div class="panel wide">
+    <h2>Sauvegarder et restaurer mes chiffres</h2>
+    <p class="hint" style="font-size:15px;color:var(--ink)">Avant de supprimer l'icône ou de changer de téléphone, copie ta sauvegarde et colle-la dans tes Notes. Ensuite, colle-la ici et appuie sur Restaurer pour tout retrouver.</p>
+    <button class="pri" type="button" id="bkCopy">Copier ma sauvegarde</button>
+    <p class="toast" id="bkMsg" aria-live="polite"></p>
+    <textarea id="bkText" rows="4" placeholder="Colle ta sauvegarde ici…" aria-label="Sauvegarde à restaurer" style="width:100%;font:14px/1.4 Nunito,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:6px"></textarea>
+    <div style="margin-top:8px"><button type="button" id="bkRestore">Restaurer</button> <span id="bkConfirm" hidden><button type="button" class="pri" id="bkYes">Oui, remplacer mes chiffres</button> <button type="button" id="bkNo">Annuler</button></span></div>
+  </div>
+  <div class="panel wide">
     <h2>Partager l'appli</h2>
     <p class="hint" style="font-size:15px;color:var(--ink)">Tu peux donner le lien à tes copines : chaque personne qui l'ouvre a son propre espace, enregistré sur son téléphone. Personne ne voit les chiffres des autres.</p>
   </div>
@@ -582,6 +590,24 @@ function cfgChanged() {
   else $('cfgMsg').textContent = 'Le dernier mois doit être après le premier.';
   setPeriod(); setPlan(); renderSpends(); renderIncomes(); compute(); epRenderTable(); epUpdate(); save();
 }
+$('bkCopy').addEventListener('click', async () => {
+  const code = 'BUDGET1:' + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  $('bkText').value = code;
+  try { await navigator.clipboard.writeText(code); $('bkMsg').textContent = 'Sauvegarde copiée ! Colle-la dans tes Notes pour la garder.'; }
+  catch (e) { $('bkText').select(); $('bkMsg').textContent = 'Ta sauvegarde est dans la case ci-dessous : sélectionne-la et copie-la.'; }
+});
+let bkData = null;
+$('bkRestore').addEventListener('click', () => {
+  bkData = null;
+  try { const t = $('bkText').value.trim(); if (!t.startsWith('BUDGET1:')) throw 0; bkData = JSON.parse(decodeURIComponent(escape(atob(t.slice(8))))); if (!bkData || typeof bkData !== 'object') throw 0; }
+  catch (e) { $('bkMsg').textContent = 'Ce code ne ressemble pas à une sauvegarde de l\'appli. Vérifie que tu l\'as collé en entier.'; return; }
+  $('bkConfirm').hidden = false; $('bkRestore').hidden = true; $('bkMsg').textContent = 'Tes chiffres actuels vont être remplacés par la sauvegarde.';
+});
+$('bkNo').addEventListener('click', () => { $('bkConfirm').hidden = true; $('bkRestore').hidden = false; $('bkMsg').textContent = ''; });
+$('bkYes').addEventListener('click', () => {
+  if (!bkData) return; load(bkData); renderAll(); persist();
+  $('bkConfirm').hidden = true; $('bkRestore').hidden = false; $('bkText').value = ''; $('bkMsg').textContent = 'C\'est restauré ! Tous tes chiffres sont revenus.';
+});
 ['cfgPayday', 'cfgGoalName', 'cfgStart', 'cfgEnd', 'cfgTripName'].forEach(id => $(id).addEventListener('change', cfgChanged));
 ['cfgGoalName', 'cfgTripName'].forEach(id => $(id).addEventListener('input', cfgChanged));
 function renderAll() {
