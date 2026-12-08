@@ -99,6 +99,7 @@ td input{width:110px;text-align:right;background:light-dark(#fff8d6,#2a2610)}tr.
 .welcome{padding-bottom:0}.welcome p{margin:0;background:var(--zone);border-radius:22px;padding:16px 18px;font-size:16px}.welcome a{color:var(--cobink);font-weight:700}
 input[type=month],input[type=number]{width:170px;flex:none;text-align:right}
 .settings .row{flex-wrap:wrap}.settings .row label{min-width:12em}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;background:var(--cob);color:#fff;font:700 15px Nunito,sans-serif;cursor:pointer}
 @media(max-width:760px){.hero,.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.legend{grid-template-columns:minmax(0,1fr)}.addrow{grid-template-columns:minmax(0,1fr) 110px}.addrow button{grid-column:1/-1}input.money{width:104px}}
 @media(prefers-reduced-motion:reduce){.bar div,.meter div{transition:none}}
@@ -277,6 +278,7 @@ input[type=month],input[type=number]{width:170px;flex:none;text-align:right}
     <button class="pri" type="button" id="bkCopy">Copier ma sauvegarde</button>
     <p class="toast" id="bkMsg" aria-live="polite"></p>
     <textarea id="bkText" rows="4" placeholder="Colle ta sauvegarde ici…" aria-label="Sauvegarde à restaurer" style="width:100%;font:14px/1.4 Nunito,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:6px"></textarea>
+    <div style="margin:8px 0 10px"><label class="filebtn" for="bkFile">Restaurer depuis un fichier</label><input type="file" id="bkFile" accept=".txt,text/plain" hidden></div>
     <div style="margin-top:8px"><button type="button" id="bkRestore">Restaurer</button> <span id="bkConfirm" hidden><button type="button" class="pri" id="bkYes">Oui, remplacer mes chiffres</button> <button type="button" id="bkNo">Annuler</button></span></div>
   </div>
   <div class="panel wide">
@@ -623,6 +625,13 @@ $('bkRestore').addEventListener('click', () => {
   try { bkData = parseBackup($('bkText').value); if (!bkData) throw 0; }
   catch (e) { const t = $('bkText').value.trim(); $('bkMsg').textContent = 'Ce code ne ressemble pas à une sauvegarde de l\'appli. (Reçu : ' + t.length + ' caractères, début « ' + t.slice(0, 12) + ' », fin « ' + t.slice(-12) + ' »)'; return; }
   $('bkConfirm').hidden = false; $('bkRestore').hidden = true; $('bkMsg').textContent = 'Tes chiffres actuels vont être remplacés par la sauvegarde.';
+});
+$('bkFile').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  const t = await f.text(); ev.target.value = '';
+  bkData = parseBackup(t);
+  if (!bkData) { $('bkMsg').textContent = 'Ce fichier ne contient pas de sauvegarde lisible (' + t.length + ' caractères).'; return; }
+  $('bkConfirm').hidden = false; $('bkRestore').hidden = true; $('bkMsg').textContent = 'Sauvegarde trouvée dans le fichier ! Tes chiffres actuels vont être remplacés.';
 });
 $('bkNo').addEventListener('click', () => { $('bkConfirm').hidden = true; $('bkRestore').hidden = false; $('bkMsg').textContent = ''; });
 $('bkYes').addEventListener('click', () => {
