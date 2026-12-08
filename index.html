@@ -621,7 +621,7 @@ let bkData = null;
 $('bkRestore').addEventListener('click', () => {
   bkData = null;
   try { bkData = parseBackup($('bkText').value); if (!bkData) throw 0; }
-  catch (e) { $('bkMsg').textContent = 'Ce code ne ressemble pas à une sauvegarde de l\'appli. Vérifie que tu l\'as collé en entier.'; return; }
+  catch (e) { const t = $('bkText').value.trim(); $('bkMsg').textContent = 'Ce code ne ressemble pas à une sauvegarde de l\'appli. (Reçu : ' + t.length + ' caractères, début « ' + t.slice(0, 12) + ' », fin « ' + t.slice(-12) + ' »)'; return; }
   $('bkConfirm').hidden = false; $('bkRestore').hidden = true; $('bkMsg').textContent = 'Tes chiffres actuels vont être remplacés par la sauvegarde.';
 });
 $('bkNo').addEventListener('click', () => { $('bkConfirm').hidden = true; $('bkRestore').hidden = false; $('bkMsg').textContent = ''; });
