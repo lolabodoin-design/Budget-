@@ -136,7 +136,15 @@ td input{width:110px;text-align:right;background:light-dark(#fff8d6,#2a2610)}tr.
     <h2>Ce qui rentre et ce que je mets de côté</h2>
     <p class="hint">Ton salaire net versé chaque mois (tickets resto déjà retirés).</p>
     <div class="row"><label for="income">Salaire net</label><input class="money" id="income" inputmode="decimal"></div>
-    <div class="row"><label for="other">Autres rentrées (aides, cadeaux…)</label><input class="money" id="other" inputmode="decimal"></div>
+    <p class="lbl" style="margin:12px 0 6px">Autres rentrées d'argent (aides, cadeaux, remboursements…)</p>
+    <form class="addrow" id="incForm">
+      <input id="incLabel" placeholder="D'où ? (CAF, cadeau, Vinted…)" aria-label="D'où vient l'argent">
+      <input class="money" id="incAmount" inputmode="decimal" placeholder="Montant" aria-label="Montant reçu">
+      <button class="pri" type="submit">Ajouter</button>
+    </form>
+    <div class="journal"><ul id="incList"></ul></div>
+    <p class="empty" id="incEmpty">Aucune autre rentrée depuis ta dernière paie.</p>
+    <div class="tot"><span>Total autres rentrées</span><b id="incTot">0 €</b></div>
     <div class="row"><label for="savings">Épargne du mois</label><input class="money" id="savings" inputmode="decimal"></div>
     <p class="hint" id="planHint" style="margin:6px 0 0"></p>
   </div>
@@ -186,6 +194,9 @@ td input{width:110px;text-align:right;background:light-dark(#fff8d6,#2a2610)}tr.
     <div class="hhead"><h2>Historique</h2><select id="hMonth" aria-label="Choisir le mois"></select></div>
     <ul id="hList"></ul>
     <p class="empty" id="hEmpty">Aucune dépense notée pour ce mois.</p>
+    <h2 style="margin-top:22px">Autres rentrées d'argent</h2>
+    <ul id="hInc"></ul>
+    <p class="empty" id="hIncEmpty">Aucune autre rentrée pour ce mois.</p>
   </div>
 </section>
 </main>
@@ -246,7 +257,7 @@ $('month').textContent = 'Du ' + dShort(pStart) + ' au ' + dShort(pEnd);
 
 const SEED_SUBS = [];
 const seedSubs = () => SEED_SUBS.map(([name, amount]) => ({ id: uid(), name, amount, date: '' }));
-let state = { income: 0, other: 0, savings: 0, subs: seedSubs(), fixed: [], spends: [], month: monthKey, seeded: true };
+let state = { income: 0, other: 0, savings: 0, subs: seedSubs(), fixed: [], spends: [], incomes: [], month: monthKey, seeded: true };
 let ref = null, saveTimer = null, saving = false, pending = false;
 const LS = 'budget-lola-v1';
 const EP_MONTHS = ['Novembre 2026','Décembre 2026','Janvier 2027','Février 2027','Mars 2027','Avril 2027','Mai 2027','Juin 2027','Juillet 2027','Août 2027'];
@@ -258,7 +269,11 @@ const curIdx = Math.min(9, Math.max(0, (pStart.getFullYear() - 2026) * 12 + pSta
 function load(obj) {
   if (!obj || typeof obj !== 'object') return;
   const arr = a => Array.isArray(a) ? a.filter(x => x && typeof x === 'object').map(x => ({ id: String(x.id || '').replace(/[^a-z0-9]/gi, '') || uid(), name: String(x.name || ''), amount: num(x.amount), date: String(x.date || '') })) : [];
-  state = { income: num(obj.income), other: num(obj.other), savings: num(obj.savings), subs: arr(obj.subs), fixed: arr(obj.fixed), spends: Array.isArray(obj.spends) ? arr(obj.spends).map((s, i) => ({ ...s, m: /^\d{4}-\d{2}$/.test(String(obj.spends[i] && obj.spends[i].m)) ? String(obj.spends[i].m) : String(obj.month || monthKey) })) : [], month: String(obj.month || monthKey), seeded: true, ep: defaultEp() };
+  state = { income: num(obj.income), other: num(obj.other), savings: num(obj.savings), subs: arr(obj.subs), fixed: arr(obj.fixed), spends: Array.isArray(obj.spends) ? arr(obj.spends).map((s, i) => ({ ...s, m: /^\d{4}-\d{2}$/.test(String(obj.spends[i] && obj.spends[i].m)) ? String(obj.spends[i].m) : String(obj.month || monthKey) })) : [], month: String(obj.month || monthKey), seeded: true, ep: defaultEp(), incomes: [] };
+  const keepM = (list, src) => list.map((s, i) => ({ ...s, m: /^\d{4}-\d{2}$/.test(String(src[i] && src[i].m)) ? String(src[i].m) : monthKey }));
+  if (Array.isArray(obj.incomes)) state.incomes = keepM(arr(obj.incomes), obj.incomes);
+  if (state.other > 0 && !state.incomes.length) { state.incomes.push({ id: uid(), m: monthKey, name: 'Autres rentrées', amount: state.other, date: dShort(now) }); }
+  state.other = 0;
   const e = obj.ep;
   if (e && typeof e === 'object') {
     state.ep = { start: num(e.start), goal: num(e.goal), trip: num(e.trip), tripMonth: Math.min(9, Math.max(0, Math.round(num(e.tripMonth)))), real: EP_MONTHS.map((_, i) => Array.isArray(e.real) && e.real[i] !== null && e.real[i] !== undefined && e.real[i] !== '' ? num(e.real[i]) : null) };
@@ -321,6 +336,23 @@ function chips(presets, el, key, box) {
 const MONTHS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const mLabel = k => { const [y, m] = k.split('-').map(Number); return 'Du 25 ' + MONTHS_FR[m - 1] + ' au 24 ' + MONTHS_FR[m % 12] + (m === 12 ? ' ' + (y + 1) : ''); };
 const curSpends = () => state.spends.filter(s => s.m === monthKey);
+const curIncomes = () => state.incomes.filter(s => s.m === monthKey);
+function incLi(s) {
+  const li = document.createElement('li');
+  const d = document.createElement('span'); d.className = 'd'; d.textContent = s.date;
+  const n = document.createElement('span'); n.className = 'n'; n.textContent = s.name || 'Rentrée';
+  const a = document.createElement('span'); a.className = 'a num pos'; a.textContent = '+' + fmt2(s.amount);
+  const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Supprimer ' + (s.name || 'cette rentrée'));
+  x.addEventListener('click', () => { state.incomes = state.incomes.filter(y => y.id !== s.id); renderIncomes(); compute(); save(); });
+  li.append(d, n, a, x); return li;
+}
+function renderIncomes() {
+  const ul = $('incList'); ul.innerHTML = '';
+  const ci = curIncomes();
+  [...ci].reverse().forEach(s => ul.append(incLi(s)));
+  $('incEmpty').hidden = ci.length > 0;
+  if (typeof renderHistory === 'function') renderHistory();
+}
 function spendLi(s) {
   const li = document.createElement('li');
   const d = document.createElement('span'); d.className = 'd'; d.textContent = s.date;
@@ -332,7 +364,7 @@ function spendLi(s) {
 }
 const fmt2 = n => n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + ' €';
 function renderHistory() {
-  const months = [...new Set([monthKey, ...state.spends.map(s => s.m)])].sort().reverse();
+  const months = [...new Set([monthKey, ...state.spends.map(s => s.m), ...state.incomes.map(s => s.m)])].sort().reverse();
   const sel = $('hMonth'); const cur = sel.value && months.includes(sel.value) ? sel.value : monthKey;
   sel.innerHTML = months.map(k => '<option value="' + k + '">' + mLabel(k) + '</option>').join(''); sel.value = cur;
   const list = state.spends.filter(s => s.m === cur);
@@ -348,6 +380,9 @@ function renderHistory() {
   const ul = $('hList'); ul.innerHTML = '';
   [...list].reverse().forEach(s => ul.append(spendLi(s)));
   $('hEmpty').hidden = list.length > 0;
+  const il = state.incomes.filter(s => s.m === cur); const hi = $('hInc'); hi.innerHTML = '';
+  [...il].reverse().forEach(s => hi.append(incLi(s)));
+  $('hIncEmpty').hidden = il.length > 0;
 }
 function renderSpends() {
   const ul = $('spends');
@@ -359,7 +394,9 @@ function renderSpends() {
 }
 
 function compute() {
-  const inc = state.income + state.other;
+  const incT = curIncomes().reduce((t, x) => t + x.amount, 0);
+  $('incTot').textContent = fmt2(incT);
+  const inc = state.income + incT;
   const subT = state.subs.reduce((t, x) => t + x.amount, 0);
   const fixT = state.fixed.reduce((t, x) => t + x.amount, 0);
   const fun = inc - state.savings - subT - fixT;
@@ -458,17 +495,23 @@ window.addEventListener('hashchange', route);
 
 function renderAll() {
   $('income').value = String(state.income).replace('.', ',');
-  $('other').value = state.other ? String(state.other).replace('.', ',') : '';
   $('savings').value = String(state.savings).replace('.', ',');
-  renderList('subs', 'subs'); renderList('fixed', 'fixed'); renderSpends(); compute();
+  renderList('subs', 'subs'); renderList('fixed', 'fixed'); renderSpends(); renderIncomes(); compute();
   epRenderTable(); epUpdate();
 }
 
-['income', 'other', 'savings'].forEach(k => $(k).addEventListener('input', e => { state[k] = num(e.target.value); compute(); save(); }));
+['income', 'savings'].forEach(k => $(k).addEventListener('input', e => { state[k] = num(e.target.value); compute(); save(); }));
 bindList('subs', 'subs'); bindList('fixed', 'fixed');
 chips(SUB_PRESETS, 'subChips', 'subs', 'subs'); chips(FIX_PRESETS, 'fixChips', 'fixed', 'fixed');
 $('addSub').addEventListener('click', () => addItem('subs', 'subs'));
 $('addFix').addEventListener('click', () => addItem('fixed', 'fixed'));
+$('incForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const a = num($('incAmount').value); if (!a) { $('incAmount').focus(); return; }
+  state.incomes.push({ id: uid(), m: monthKey, name: $('incLabel').value.trim(), amount: a, date: dShort(new Date()) });
+  $('incLabel').value = ''; $('incAmount').value = '';
+  renderIncomes(); compute(); save();
+});
 const CATS = ['Resto', 'Sortie', 'Shopping', 'Beauté', 'Courses plaisir', 'Cadeau'];
 $('catChips').innerHTML = CATS.map(c => '<button type="button" data-c="' + c + '">' + c + '</button>').join('');
 $('catChips').addEventListener('click', e => { const c = e.target.dataset.c; if (!c) return; $('spLabel').value = c; $('catChips').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b === e.target)); $('spAmount').focus(); });
