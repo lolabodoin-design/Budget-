@@ -151,7 +151,10 @@ input[type=month],input[type=number]{width:170px;flex:none;text-align:right}
   <div class="panel">
     <h2>Ce qui rentre et ce que je mets de côté</h2>
     <p class="hint">Ton salaire net versé chaque mois (tickets resto déjà retirés).</p>
-    <div class="row"><label for="income">Salaire net</label><input class="money" id="income" inputmode="decimal"></div>
+    <div class="row"><label for="payBal">Ce que j'ai sur mon compte le jour de ma paie</label><input class="money" id="payBal" inputmode="decimal" placeholder="—"></div>
+    <p class="hint" style="margin:-2px 0 12px">Ton solde juste après l'arrivée de ton salaire, avant de mettre ton épargne de côté. Il tient compte d'un éventuel découvert et des tickets resto du mois. Mets un « - » devant si tu es dans le négatif. À remplir à chaque paie.</p>
+    <div class="row"><label for="income" id="incomeLbl">Salaire net habituel</label><input class="money" id="income" inputmode="decimal"></div>
+    <p class="hint" id="incomeHint" style="margin:-2px 0 12px"></p>
     <p class="lbl" style="margin:12px 0 6px">Autres rentrées d'argent (aides, cadeaux, remboursements…)</p>
     <form class="addrow" id="incForm">
       <input id="incLabel" placeholder="D'où ? (CAF, cadeau, Vinted…)" aria-label="D'où vient l'argent">
@@ -321,7 +324,7 @@ setPeriod();
 
 const SEED_SUBS = [];
 const seedSubs = () => SEED_SUBS.map(([name, amount]) => ({ id: uid(), name, amount, date: '' }));
-state = { income: 0, other: 0, savings: 0, subs: seedSubs(), fixed: [], spends: [], incomes: [], month: monthKey, seeded: true, cfg: { ...DEFAULT_CFG } };
+state = { income: 0, other: 0, savings: 0, subs: seedSubs(), fixed: [], spends: [], incomes: [], month: monthKey, seeded: true, cfg: { ...DEFAULT_CFG }, payBal: {} };
 let ref = null, saveTimer = null, saving = false, pending = false;
 const LS = 'budget-lola-v1';
 const MN = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -356,6 +359,8 @@ function load(obj) {
   const oc = obj.cfg && typeof obj.cfg === 'object' ? obj.cfg : {}; const ymOk = v => /^\d{4}-\d{2}$/.test(String(v));
   state.cfg = { payday: Math.min(31, Math.max(1, Math.round(num(oc.payday)) || DEFAULT_CFG.payday)), goalName: typeof oc.goalName === 'string' ? oc.goalName.slice(0, 60) : DEFAULT_CFG.goalName, startYM: ymOk(oc.startYM) ? oc.startYM : DEFAULT_CFG.startYM, endYM: ymOk(oc.endYM) ? oc.endYM : DEFAULT_CFG.endYM, tripName: typeof oc.tripName === 'string' ? oc.tripName.slice(0, 60) : DEFAULT_CFG.tripName };
   setPeriod();
+  state.payBal = {};
+  if (obj.payBal && typeof obj.payBal === 'object') for (const [k, v] of Object.entries(obj.payBal)) { if (/^\d{4}-\d{2}$/.test(k) && v !== null && v !== '' && isFinite(Number(v))) state.payBal[k] = Number(v); }
   const keepM = (list, src) => list.map((s, i) => ({ ...s, m: /^\d{4}-\d{2}$/.test(String(src[i] && src[i].m)) ? String(src[i].m) : monthKey }));
   if (Array.isArray(obj.incomes)) state.incomes = keepM(arr(obj.incomes), obj.incomes);
   if (state.other > 0 && !state.incomes.length) { state.incomes.push({ id: uid(), m: monthKey, name: 'Autres rentrées', amount: state.other, date: dShort(now) }); }
@@ -482,7 +487,9 @@ function renderSpends() {
 function compute() {
   const incT = curIncomes().reduce((t, x) => t + x.amount, 0);
   $('incTot').textContent = fmt2(incT);
-  const inc = state.income + incT;
+  const pb = state.payBal && typeof state.payBal[monthKey] === 'number' ? state.payBal[monthKey] : null;
+  $('incomeHint').textContent = pb === null ? 'Utilisé tant que tu n\'as pas rempli ton solde du jour de paie.' : 'Pas utilisé ce mois-ci : l\'appli part de ton solde du jour de paie.';
+  const inc = (pb === null ? state.income : pb) + incT;
   const subT = state.subs.reduce((t, x) => t + x.amount, 0);
   const fixT = state.fixed.reduce((t, x) => t + x.amount, 0);
   const fun = inc - state.savings - subT - fixT;
@@ -643,11 +650,18 @@ $('bkYes').addEventListener('click', () => {
 function renderAll() {
   setPeriod(); setPlan(); renderCfg();
   $('income').value = String(state.income).replace('.', ',');
+  { const pb = state.payBal && typeof state.payBal[monthKey] === 'number' ? state.payBal[monthKey] : null; $('payBal').value = pb === null ? '' : String(pb).replace('.', ','); }
   $('savings').value = String(state.savings).replace('.', ',');
   renderList('subs', 'subs'); renderList('fixed', 'fixed'); renderSpends(); renderIncomes(); compute();
   epRenderTable(); epUpdate();
 }
 
+$('payBal').addEventListener('input', e => {
+  const v = e.target.value.trim().replace(/\s/g, '').replace(',', '.').replace(/[−–]/g, '-');
+  if (!state.payBal) state.payBal = {};
+  if (v === '' || v === '-' || !isFinite(Number(v))) delete state.payBal[monthKey]; else state.payBal[monthKey] = Number(v);
+  compute(); save();
+});
 ['income', 'savings'].forEach(k => $(k).addEventListener('input', e => { state[k] = num(e.target.value); compute(); save(); }));
 bindList('subs', 'subs'); bindList('fixed', 'fixed');
 chips(SUB_PRESETS, 'subChips', 'subs', 'subs'); chips(FIX_PRESETS, 'fixChips', 'fixed', 'fixed');
